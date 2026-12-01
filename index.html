@@ -945,25 +945,20 @@
 
     // --- Rendering ---
 
-    function renderCanvas() {
-      if (state.currentIndex === -1 || !state.images[state.currentIndex]) return;
-
-      const sourceImg = state.images[state.currentIndex].img;
-      let { width, height } = sourceImg;
+    // 预览画布尺寸：大图等比缩放到 1200×900 以内
+    function getPreviewSize(img) {
+      let { width, height } = img;
       const maxW = 1200, maxH = 900;
       if (width > maxW || height > maxH) {
         const ratio = Math.min(maxW / width, maxH / height);
         width = Math.floor(width * ratio);
         height = Math.floor(height * ratio);
       }
+      return { width, height };
+    }
 
-      const canvas = els.canvas;
-      const ctx = els.ctx;
-      canvas.width = width;
-      canvas.height = height;
-
-      ctx.drawImage(sourceImg, 0, 0, width, height);
-
+    // 预览与导出共用的水印绘制入口。scale 把预览中的绝对像素尺寸按预览→原图的倍率放大
+    function drawWatermark(ctx, w, h, scale = 1) {
       const alpha = Math.max(0.05, Math.min(1, parseInt(els.opacity.value) / 100));
       const angle = parseInt(els.rotation.value) || 0;
       const density = parseInt(els.density.value) || 50;
@@ -972,21 +967,37 @@
       ctx.globalAlpha = alpha;
 
       if (state.watermarkMode === 'image' && state.logo) {
-        renderImageWatermark(ctx, width, height, angle, density);
+        renderImageWatermark(ctx, w, h, angle, density, scale);
       } else {
-        renderTextWatermark(ctx, width, height, angle, density);
+        renderTextWatermark(ctx, w, h, angle, density, scale);
       }
 
       ctx.restore();
+    }
+
+    function renderCanvas() {
+      if (state.currentIndex === -1 || !state.images[state.currentIndex]) return;
+
+      const sourceImg = state.images[state.currentIndex].img;
+      const { width, height } = getPreviewSize(sourceImg);
+
+      const canvas = els.canvas;
+      const ctx = els.ctx;
+      canvas.width = width;
+      canvas.height = height;
+
+      ctx.drawImage(sourceImg, 0, 0, width, height);
+      drawWatermark(ctx, width, height, 1);
+
       els.placeholder.classList.add('hidden');
       canvas.classList.remove('hidden');
     }
 
-    function renderTextWatermark(ctx, w, h, angle, density) {
+    function renderTextWatermark(ctx, w, h, angle, density, scale = 1) {
       const text = els.watermarkText.value;
       if (!text.trim()) return;
 
-      const size = Math.max(12, parseInt(els.fontSize.value));
+      const size = Math.max(12, parseInt(els.fontSize.value)) * scale;
       const color = els.fontColor.value;
 
       ctx.font = `bold ${size}px "Space Grotesk", sans-serif`;
@@ -997,38 +1008,39 @@
       if (state.tileMode) {
         const textWidth = ctx.measureText(text).width;
         const multiplier = 0.5 + (density / 100) * 2.5;
-        const baseGapX = textWidth + 10;
+        const baseGapX = textWidth + 10 * scale;
         const baseGapY = size * 1.2;
-        const gapX = Math.max(15, baseGapX * multiplier);
-        const gapY = Math.max(15, baseGapY * multiplier);
+        const gapX = Math.max(15 * scale, baseGapX * multiplier);
+        const gapY = Math.max(15 * scale, baseGapY * multiplier);
 
         drawTiled(ctx, w, h, angle, (x, y) => ctx.fillText(text, x, y), gapX, gapY);
       } else {
-        drawSingle(ctx, w, h, angle, (x, y) => ctx.fillText(text, x, y), ctx.measureText(text).width, size);
+        drawSingle(ctx, w, h, angle, (x, y) => ctx.fillText(text, x, y), ctx.measureText(text).width, size, scale);
       }
     }
 
-    function renderImageWatermark(ctx, w, h, angle, density) {
-      const scale = Math.max(5, parseInt(els.logoScale.value)) / 100;
+    function renderImageWatermark(ctx, w, h, angle, density, scale = 1) {
+      const logoScale = Math.max(5, parseInt(els.logoScale.value)) / 100;
       let lw = state.logo.width;
       let lh = state.logo.height;
 
-      const maxLW = w * scale;
-      const maxLH = h * scale;
+      // Logo 本身按画布比例缩放，天然随原图放大；仅需同步放大固定像素的间距
+      const maxLW = w * logoScale;
+      const maxLH = h * logoScale;
       const ratio = Math.min(maxLW / lw, maxLH / lh);
       lw *= ratio;
       lh *= ratio;
 
       if (state.tileMode) {
         const multiplier = 0.5 + (density / 100) * 2.5;
-        const baseGapX = lw + 10;
-        const baseGapY = lh + 10;
-        const gapX = Math.max(15, baseGapX * multiplier);
-        const gapY = Math.max(15, baseGapY * multiplier);
+        const baseGapX = lw + 10 * scale;
+        const baseGapY = lh + 10 * scale;
+        const gapX = Math.max(15 * scale, baseGapX * multiplier);
+        const gapY = Math.max(15 * scale, baseGapY * multiplier);
 
         drawTiled(ctx, w, h, angle, (x, y) => ctx.drawImage(state.logo, x - lw / 2, y - lh / 2, lw, lh), gapX, gapY);
       } else {
-        drawSingle(ctx, w, h, angle, (x, y) => ctx.drawImage(state.logo, x - lw / 2, y - lh / 2, lw, lh), lw, lh, true);
+        drawSingle(ctx, w, h, angle, (x, y) => ctx.drawImage(state.logo, x - lw / 2, y - lh / 2, lw, lh), lw, lh, scale);
       }
     }
 
@@ -1051,8 +1063,8 @@
       return { x, y };
     }
 
-    function drawSingle(ctx, w, h, angle, drawFn, elemW, elemH, isImage = false) {
-      const { x, y } = getCoords(state.position, w, h, elemW, elemH);
+    function drawSingle(ctx, w, h, angle, drawFn, elemW, elemH, scale = 1) {
+      const { x, y } = getCoords(state.position, w, h, elemW, elemH, 30 * scale);
       ctx.translate(x, y);
       ctx.rotate(angle * Math.PI / 180);
       drawFn(0, 0);
@@ -1210,56 +1222,9 @@
         offCanvas.height = img.height;
         offCtx.drawImage(img, 0, 0);
 
-        const alpha = Math.max(0.05, Math.min(1, parseInt(els.opacity.value) / 100));
-        const angle = parseInt(els.rotation.value) || 0;
-        const density = parseInt(els.density.value) || 50;
-
-        offCtx.save();
-        offCtx.globalAlpha = alpha;
-
-        if (state.watermarkMode === 'image' && state.logo) {
-          const scale = Math.max(5, parseInt(els.logoScale.value)) / 100;
-          let lw = state.logo.width;
-          let lh = state.logo.height;
-          const maxLW = offCanvas.width * scale;
-          const maxLH = offCanvas.height * scale;
-          const ratio = Math.min(maxLW / lw, maxLH / lh, 1);
-          lw *= ratio; lh *= ratio;
-
-          if (state.tileMode) {
-            const multiplier = 0.5 + (density / 100) * 2.5;
-            const baseGapX = lw + 10;
-            const baseGapY = lh + 10;
-            const gapX = Math.max(15, baseGapX * multiplier);
-            const gapY = Math.max(15, baseGapY * multiplier);
-            drawTiledOnCtx(offCtx, offCanvas.width, offCanvas.height, angle, (x, y) => offCtx.drawImage(state.logo, x - lw / 2, y - lh / 2, lw, lh), gapX, gapY);
-          } else {
-            drawSingleOnCtx(offCtx, offCanvas.width, offCanvas.height, angle, (x, y) => offCtx.drawImage(state.logo, x - lw / 2, y - lh / 2, lw, lh), lw, lh);
-          }
-        } else {
-          const text = els.watermarkText.value;
-          if (text.trim()) {
-            const size = Math.max(12, parseInt(els.fontSize.value));
-            const color = els.fontColor.value;
-            offCtx.font = `bold ${size}px "Space Grotesk", sans-serif`;
-            offCtx.textAlign = 'center';
-            offCtx.textBaseline = 'middle';
-            offCtx.fillStyle = hexToRgba(color, 1);
-            const metrics = offCtx.measureText(text);
-
-            if (state.tileMode) {
-              const multiplier = 0.5 + (density / 100) * 2.5;
-              const baseGapX = metrics.width + 10;
-              const baseGapY = size * 1.2;
-              const gapX = Math.max(15, baseGapX * multiplier);
-              const gapY = Math.max(15, baseGapY * multiplier);
-              drawTiledOnCtx(offCtx, offCanvas.width, offCanvas.height, angle, (x, y) => offCtx.fillText(text, x, y), gapX, gapY);
-            } else {
-              drawSingleOnCtx(offCtx, offCanvas.width, offCanvas.height, angle, (x, y) => offCtx.fillText(text, x, y), metrics.width, size);
-            }
-          }
-        }
-        offCtx.restore();
+        // 导出按原图尺寸绘制：所有水印尺寸按预览→原图的倍率同步放大，保证样式与预览一致
+        const scale = img.width / getPreviewSize(img).width;
+        drawWatermark(offCtx, offCanvas.width, offCanvas.height, scale);
         const blob = await new Promise(resolve => offCanvas.toBlob(resolve, 'image/png'));
         zip.file(`watermarked_${item.name.replace(/\.[^/.]+$/, "")}.png`, blob);
       }
@@ -1276,26 +1241,6 @@
 
     els.downloadBtnDesktop.addEventListener('click', handleDownload);
     els.downloadBtnMobile.addEventListener('click', handleDownload);
-
-    function drawSingleOnCtx(ctx, w, h, angle, drawFn, elemW, elemH) {
-      const { x, y } = getCoords(state.position, w, h, elemW, elemH);
-      ctx.translate(x, y);
-      ctx.rotate(angle * Math.PI / 180);
-      drawFn(0, 0);
-    }
-
-    function drawTiledOnCtx(ctx, w, h, angle, drawFn, gapX, gapY) {
-      ctx.translate(w / 2, h / 2);
-      ctx.rotate(angle * Math.PI / 180);
-      const diag = Math.sqrt(w * w + h * h);
-      const cols = Math.ceil(diag / gapX) + 2;
-      const rows = Math.ceil(diag / gapY) + 2;
-      for (let r = -rows; r <= rows; r++) {
-        for (let c = -cols; c <= cols; c++) {
-          drawFn(c * gapX, r * gapY);
-        }
-      }
-    }
 
   </script>
 </body>
