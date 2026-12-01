@@ -653,12 +653,21 @@
         </div>
 
         <!-- Density Control (Visible only in Tile Mode) -->
-        <div id="densityControl" class="control-group hidden">
-          <div class="flex justify-between">
-            <label class="control-label">水印密度</label>
-            <span id="densityValue" class="text-xs text-[var(--accent)]">50%</span>
+        <div id="densityControl" class="control-group space-y-3 hidden">
+          <div>
+            <div class="flex justify-between">
+              <label class="control-label">横向密度</label>
+              <span id="densityXValue" class="text-xs text-[var(--accent)]">50%</span>
+            </div>
+            <input type="range" id="densityX" min="10" max="100" value="50">
           </div>
-          <input type="range" id="density" min="10" max="100" value="50">
+          <div>
+            <div class="flex justify-between">
+              <label class="control-label">纵向密度</label>
+              <span id="densityYValue" class="text-xs text-[var(--accent)]">50%</span>
+            </div>
+            <input type="range" id="densityY" min="10" max="100" value="50">
+          </div>
         </div>
 
         <button id="downloadBtnMobile" class="btn-primary mt-2 lg:hidden" disabled>
@@ -705,7 +714,8 @@
           logoScale: document.getElementById('logoScale').value,
           position: state.position,
           tileMode: state.tileMode,
-          density: document.getElementById('density').value
+          densityX: document.getElementById('densityX').value,
+          densityY: document.getElementById('densityY').value
         };
       },
 
@@ -727,8 +737,10 @@
         document.getElementById('logoScale').value = snapshot.logoScale;
         document.getElementById('scaleValue').textContent = `${snapshot.logoScale}%`;
 
-        document.getElementById('density').value = snapshot.density;
-        document.getElementById('densityValue').textContent = `${snapshot.density}%`;
+        document.getElementById('densityX').value = snapshot.densityX;
+        document.getElementById('densityXValue').textContent = `${snapshot.densityX}%`;
+        document.getElementById('densityY').value = snapshot.densityY;
+        document.getElementById('densityYValue').textContent = `${snapshot.densityY}%`;
 
         document.getElementById('tileMode').checked = snapshot.tileMode;
 
@@ -822,8 +834,10 @@
       positionBtns: document.querySelectorAll('.position-btn'),
       positionControl: document.getElementById('positionControl'),
       tileMode: document.getElementById('tileMode'),
-      density: document.getElementById('density'),
-      densityValue: document.getElementById('densityValue'),
+      densityX: document.getElementById('densityX'),
+      densityXValue: document.getElementById('densityXValue'),
+      densityY: document.getElementById('densityY'),
+      densityYValue: document.getElementById('densityYValue'),
       densityControl: document.getElementById('densityControl'),
       // Buttons
       downloadBtnDesktop: document.getElementById('downloadBtnDesktop'),
@@ -961,15 +975,16 @@
     function drawWatermark(ctx, w, h, scale = 1) {
       const alpha = Math.max(0.05, Math.min(1, parseInt(els.opacity.value) / 100));
       const angle = parseInt(els.rotation.value) || 0;
-      const density = parseInt(els.density.value) || 50;
+      const densityX = parseInt(els.densityX.value) || 50;
+      const densityY = parseInt(els.densityY.value) || 50;
 
       ctx.save();
       ctx.globalAlpha = alpha;
 
       if (state.watermarkMode === 'image' && state.logo) {
-        renderImageWatermark(ctx, w, h, angle, density, scale);
+        renderImageWatermark(ctx, w, h, angle, densityX, densityY, scale);
       } else {
-        renderTextWatermark(ctx, w, h, angle, density, scale);
+        renderTextWatermark(ctx, w, h, angle, densityX, densityY, scale);
       }
 
       ctx.restore();
@@ -993,7 +1008,7 @@
       canvas.classList.remove('hidden');
     }
 
-    function renderTextWatermark(ctx, w, h, angle, density, scale = 1) {
+    function renderTextWatermark(ctx, w, h, angle, densityX, densityY, scale = 1) {
       const text = els.watermarkText.value;
       if (!text.trim()) return;
 
@@ -1007,11 +1022,12 @@
 
       if (state.tileMode) {
         const textWidth = ctx.measureText(text).width;
-        const multiplier = 0.5 + (density / 100) * 2.5;
+        const multiplierX = 0.5 + (densityX / 100) * 2.5;
+        const multiplierY = 0.5 + (densityY / 100) * 2.5;
         const baseGapX = textWidth + 10 * scale;
         const baseGapY = size * 1.2;
-        const gapX = Math.max(15 * scale, baseGapX * multiplier);
-        const gapY = Math.max(15 * scale, baseGapY * multiplier);
+        const gapX = Math.max(15 * scale, baseGapX * multiplierX);
+        const gapY = Math.max(15 * scale, baseGapY * multiplierY);
 
         drawTiled(ctx, w, h, angle, (x, y) => ctx.fillText(text, x, y), gapX, gapY);
       } else {
@@ -1019,7 +1035,7 @@
       }
     }
 
-    function renderImageWatermark(ctx, w, h, angle, density, scale = 1) {
+    function renderImageWatermark(ctx, w, h, angle, densityX, densityY, scale = 1) {
       const logoScale = Math.max(5, parseInt(els.logoScale.value)) / 100;
       let lw = state.logo.width;
       let lh = state.logo.height;
@@ -1032,11 +1048,12 @@
       lh *= ratio;
 
       if (state.tileMode) {
-        const multiplier = 0.5 + (density / 100) * 2.5;
+        const multiplierX = 0.5 + (densityX / 100) * 2.5;
+        const multiplierY = 0.5 + (densityY / 100) * 2.5;
         const baseGapX = lw + 10 * scale;
         const baseGapY = lh + 10 * scale;
-        const gapX = Math.max(15 * scale, baseGapX * multiplier);
-        const gapY = Math.max(15 * scale, baseGapY * multiplier);
+        const gapX = Math.max(15 * scale, baseGapX * multiplierX);
+        const gapY = Math.max(15 * scale, baseGapY * multiplierY);
 
         drawTiled(ctx, w, h, angle, (x, y) => ctx.drawImage(state.logo, x - lw / 2, y - lh / 2, lw, lh), gapX, gapY);
       } else {
@@ -1176,8 +1193,13 @@
       renderCanvas();
     });
 
-    setupRangeHistory(els.density, () => {
-      els.densityValue.textContent = `${els.density.value}%`;
+    setupRangeHistory(els.densityX, () => {
+      els.densityXValue.textContent = `${els.densityX.value}%`;
+      renderCanvas();
+    });
+
+    setupRangeHistory(els.densityY, () => {
+      els.densityYValue.textContent = `${els.densityY.value}%`;
       renderCanvas();
     });
 
