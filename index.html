@@ -640,27 +640,29 @@
         </div>
 
         <div class="control-group">
-          <label class="flex items-center gap-3 cursor-pointer select-none">
-            <input type="checkbox" id="tileMode" class="sr-only peer">
-            <div
-              class="w-9 h-5 bg-[var(--border)] rounded-full peer peer-checked:bg-[var(--accent)] relative transition-colors">
+          <div class="flex items-center justify-between gap-3">
+            <label class="flex items-center gap-2 cursor-pointer select-none">
+              <input type="checkbox" id="tileMode" class="sr-only peer">
               <div
-                class="absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full transition-transform peer-checked:translate-x-4">
+                class="w-9 h-5 bg-[var(--border)] rounded-full peer peer-checked:bg-[var(--accent)] relative transition-colors">
+                <div
+                  class="absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full transition-transform peer-checked:translate-x-4">
+                </div>
               </div>
-            </div>
-            <span class="text-xs">平铺水印</span>
-          </label>
+              <span class="text-xs">平铺水印</span>
+            </label>
+            <label id="densityLinkedLabel" class="flex items-center gap-2 cursor-pointer select-none hidden">
+              <input type="checkbox" id="densityLinked" class="sr-only peer" checked>
+              <div class="w-9 h-5 bg-[var(--border)] rounded-full peer peer-checked:bg-[var(--accent)] relative transition-colors">
+                <div class="absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full transition-transform peer-checked:translate-x-4"></div>
+              </div>
+              <span class="text-xs">横纵联动</span>
+            </label>
+          </div>
         </div>
 
         <!-- Density Control (Visible only in Tile Mode) -->
         <div id="densityControl" class="control-group space-y-3 hidden">
-          <label class="flex items-center gap-2 cursor-pointer select-none">
-            <input type="checkbox" id="densityLinked" class="sr-only peer" checked>
-            <div class="w-9 h-5 bg-[var(--border)] rounded-full peer peer-checked:bg-[var(--accent)] relative transition-colors">
-              <div class="absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full transition-transform peer-checked:translate-x-4"></div>
-            </div>
-            <span class="text-xs">横纵联动</span>
-          </label>
           <div>
             <div class="flex justify-between">
               <label class="control-label">横向密度</label>
@@ -757,6 +759,7 @@
 
         // Toggle UI visibility based on tile mode
         document.getElementById('densityControl').classList.toggle('hidden', !snapshot.tileMode);
+        document.getElementById('densityLinkedLabel').classList.toggle('hidden', !snapshot.tileMode);
         document.getElementById('positionControl').classList.toggle('hidden', snapshot.tileMode);
 
         document.querySelectorAll('.position-btn').forEach(b => {
@@ -850,6 +853,7 @@
       densityY: document.getElementById('densityY'),
       densityYValue: document.getElementById('densityYValue'),
       densityLinked: document.getElementById('densityLinked'),
+      densityLinkedLabel: document.getElementById('densityLinkedLabel'),
       densityControl: document.getElementById('densityControl'),
       // Buttons
       downloadBtnDesktop: document.getElementById('downloadBtnDesktop'),
@@ -1255,6 +1259,7 @@
 
       // Toggle UI based on tile mode
       els.densityControl.classList.toggle('hidden', !state.tileMode);
+      els.densityLinkedLabel.classList.toggle('hidden', !state.tileMode);
       els.positionControl.classList.toggle('hidden', state.tileMode);
 
       history.pushSnapshot(snapshot);
