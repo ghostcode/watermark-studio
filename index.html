@@ -654,6 +654,13 @@
 
         <!-- Density Control (Visible only in Tile Mode) -->
         <div id="densityControl" class="control-group space-y-3 hidden">
+          <label class="flex items-center gap-2 cursor-pointer select-none">
+            <input type="checkbox" id="densityLinked" class="sr-only peer" checked>
+            <div class="w-9 h-5 bg-[var(--border)] rounded-full peer peer-checked:bg-[var(--accent)] relative transition-colors">
+              <div class="absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full transition-transform peer-checked:translate-x-4"></div>
+            </div>
+            <span class="text-xs">横纵联动</span>
+          </label>
           <div>
             <div class="flex justify-between">
               <label class="control-label">横向密度</label>
@@ -689,6 +696,7 @@
       currentIndex: -1,
       position: 'middle-center',
       tileMode: false,
+      densityLinked: true,
       watermarkMode: 'text',
       processing: false
     };
@@ -715,7 +723,8 @@
           position: state.position,
           tileMode: state.tileMode,
           densityX: document.getElementById('densityX').value,
-          densityY: document.getElementById('densityY').value
+          densityY: document.getElementById('densityY').value,
+          densityLinked: document.getElementById('densityLinked').checked
         };
       },
 
@@ -724,6 +733,7 @@
         state.watermarkMode = snapshot.watermarkMode;
         state.position = snapshot.position;
         state.tileMode = snapshot.tileMode;
+        state.densityLinked = snapshot.densityLinked;
 
         document.getElementById('watermarkText').value = snapshot.text;
         document.getElementById('fontSize').value = snapshot.fontSize;
@@ -741,6 +751,7 @@
         document.getElementById('densityXValue').textContent = `${snapshot.densityX}%`;
         document.getElementById('densityY').value = snapshot.densityY;
         document.getElementById('densityYValue').textContent = `${snapshot.densityY}%`;
+        document.getElementById('densityLinked').checked = snapshot.densityLinked;
 
         document.getElementById('tileMode').checked = snapshot.tileMode;
 
@@ -838,6 +849,7 @@
       densityXValue: document.getElementById('densityXValue'),
       densityY: document.getElementById('densityY'),
       densityYValue: document.getElementById('densityYValue'),
+      densityLinked: document.getElementById('densityLinked'),
       densityControl: document.getElementById('densityControl'),
       // Buttons
       downloadBtnDesktop: document.getElementById('downloadBtnDesktop'),
@@ -1193,14 +1205,37 @@
       renderCanvas();
     });
 
+    // 联动开启时，调整任一方向自动同步另一方向；关闭后两轴独立
+    function syncDensity(from) {
+      if (!state.densityLinked) return;
+      const source = from === 'x' ? els.densityX : els.densityY;
+      const target = from === 'x' ? els.densityY : els.densityX;
+      const targetValue = from === 'x' ? els.densityYValue : els.densityXValue;
+      target.value = source.value;
+      targetValue.textContent = `${source.value}%`;
+    }
+
     setupRangeHistory(els.densityX, () => {
       els.densityXValue.textContent = `${els.densityX.value}%`;
+      syncDensity('x');
       renderCanvas();
     });
 
     setupRangeHistory(els.densityY, () => {
       els.densityYValue.textContent = `${els.densityY.value}%`;
+      syncDensity('y');
       renderCanvas();
+    });
+
+    els.densityLinked.addEventListener('change', () => {
+      const snapshot = history.capture();
+      state.densityLinked = els.densityLinked.checked;
+      if (state.densityLinked) {
+        els.densityY.value = els.densityX.value;
+        els.densityYValue.textContent = `${els.densityX.value}%`;
+        renderCanvas();
+      }
+      history.pushSnapshot(snapshot);
     });
 
     els.positionBtns.forEach(btn => {
