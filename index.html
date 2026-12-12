@@ -390,10 +390,9 @@
       object-fit: cover;
     }
 
-    .thumbnail-remove {
+    .thumbnail-remove,
+    .thumbnail-download {
       position: absolute;
-      top: 4px;
-      right: 4px;
       width: 20px;
       height: 20px;
       background: rgba(0, 0, 0, 0.7);
@@ -402,12 +401,29 @@
       align-items: center;
       justify-content: center;
       opacity: 0;
-      transition: opacity 0.2s;
+      transition: opacity 0.2s, background 0.2s, color 0.2s;
       color: #fff;
       cursor: pointer;
     }
 
-    .thumbnail-item:hover .thumbnail-remove {
+    .thumbnail-remove {
+      top: 4px;
+      right: 4px;
+    }
+
+    .thumbnail-download {
+      bottom: 4px;
+      right: 4px;
+    }
+
+    .thumbnail-remove:hover,
+    .thumbnail-download:hover {
+      background: var(--accent);
+      color: #000;
+    }
+
+    .thumbnail-item:hover .thumbnail-remove,
+    .thumbnail-item:hover .thumbnail-download {
       opacity: 1;
     }
 
@@ -436,33 +452,111 @@
     }
 
     @media (max-width: 1024px) {
+      main {
+        height: 100vh !important;
+        height: 100dvh !important;
+      }
+
       .main-grid {
         grid-template-columns: 1fr !important;
-        grid-template-rows: auto 1fr auto;
+        grid-template-rows: auto minmax(100px, 1fr) minmax(0, 42vh) !important;
+        grid-template-rows: auto minmax(100px, 1fr) minmax(0, 42dvh) !important;
+        gap: 0.6rem !important;
       }
 
       .list-panel {
         border-right: none;
         border-bottom: 1px solid var(--border);
-        max-height: 150px;
+        max-height: 84px;
         flex-direction: row;
       }
 
       .list-header {
-        display: none;
+        display: none !important;
+      }
+
+      #dropZoneArea {
+        padding: 0.4rem;
+        overflow-x: auto;
+        overflow-y: hidden;
       }
 
       .thumbnail-list {
         display: flex !important;
-        gap: 0.5rem;
-        padding: 0.5rem !important;
+        gap: 0.4rem;
+        padding: 0 !important;
         width: auto;
         flex: 1;
+        height: 100%;
       }
 
       .thumbnail-item {
-        width: 80px;
+        width: 64px;
+        height: 64px;
         flex-shrink: 0;
+      }
+
+      .thumbnail-remove,
+      .thumbnail-download {
+        opacity: 1;
+        width: 18px;
+        height: 18px;
+      }
+
+      #emptyListHint {
+        padding: 0.5rem 0 !important;
+      }
+
+      .upload-bar {
+        border-top: none;
+        border-left: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        padding: 0.4rem 0.5rem;
+      }
+
+      .upload-bar label {
+        width: auto;
+        white-space: nowrap;
+        padding: 0.5rem 0.75rem;
+      }
+
+      .controls-panel {
+        min-height: 0;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .btn-icon {
+        padding: 0.5rem;
+      }
+
+      .mode-btn {
+        padding: 0.55rem;
+      }
+
+      .control-group {
+        padding: 0.75rem;
+      }
+
+      input[type="range"] {
+        height: 6px;
+      }
+
+      input[type="range"]::-webkit-slider-thumb {
+        width: 20px;
+        height: 20px;
+      }
+
+      #placeholder {
+        padding: 1rem;
+      }
+
+      #placeholder svg {
+        width: 3rem;
+        height: 3rem;
       }
     }
   </style>
@@ -475,7 +569,7 @@
 
   <main class="relative z-10 h-screen flex flex-col p-2 md:p-4">
     <!-- Header -->
-    <header class="flex items-center justify-between mb-4 fade-in py-1 px-1">
+    <header class="flex items-center justify-between mb-2 md:mb-4 fade-in py-1 px-1">
       <div class="flex items-center gap-2">
         <h1 class="text-xl md:text-2xl font-bold tracking-tight">
           <span class="text-transparent bg-clip-text bg-gradient-to-r from-white to-gray-400">Watermark</span>
@@ -486,6 +580,13 @@
       </div>
 
       <div class="flex items-center gap-3">
+        <button id="downloadSingleDesktop" class="btn-secondary btn-header hidden lg:inline-flex items-center gap-2" disabled>
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span>下载当前</span>
+        </button>
         <button id="downloadBtnDesktop" class="btn-primary btn-header hidden lg:flex" disabled>
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -522,10 +623,11 @@
         <div class="p-2 flex-1 overflow-y-auto" id="dropZoneArea">
           <div id="thumbnailList" class="grid grid-cols-2 gap-2"></div>
           <div id="emptyListHint" class="text-center text-[var(--muted)] text-xs py-8">
-            <p>拖拽图片到此处</p>
+            <p class="hidden md:block">拖拽图片到此处</p>
+            <p class="md:hidden">点击下方上传</p>
           </div>
         </div>
-        <div class="p-2 border-t border-[var(--border)]">
+        <div class="upload-bar p-2 border-t border-[var(--border)]">
           <label class="btn-secondary w-full block text-center cursor-pointer">
             <input type="file" id="fileInput" accept="image/*" multiple class="hidden">
             + 上传图片
@@ -541,7 +643,7 @@
         </div>
 
         <div
-          class="canvas-container rounded-xl flex-1 flex items-center justify-center relative overflow-hidden min-h-[300px] bg-[var(--card)]">
+          class="canvas-container rounded-xl flex-1 flex items-center justify-center relative overflow-hidden min-h-0 md:min-h-[300px] bg-[var(--card)]">
           <div id="placeholder" class="text-center p-8">
             <svg class="w-16 h-16 mx-auto text-[var(--border)] mb-4" fill="none" stroke="currentColor"
               viewBox="0 0 24 24">
@@ -560,7 +662,7 @@
       </div>
 
       <!-- Right: Controls -->
-      <div class="space-y-3 overflow-y-auto pr-1 fade-in delay-200">
+      <div class="controls-panel space-y-3 overflow-y-auto pr-1 fade-in delay-200">
         <div class="control-group">
           <div class="mode-switcher">
             <button class="mode-btn active" data-mode="text">文字</button>
@@ -679,6 +781,13 @@
           </div>
         </div>
 
+        <button id="downloadSingleMobile" class="btn-secondary w-full mt-2 inline-flex items-center justify-center gap-2 lg:hidden" disabled>
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          下载当前图片
+        </button>
         <button id="downloadBtnMobile" class="btn-primary mt-2 lg:hidden" disabled>
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -856,6 +965,8 @@
       densityLinkedLabel: document.getElementById('densityLinkedLabel'),
       densityControl: document.getElementById('densityControl'),
       // Buttons
+      downloadSingleDesktop: document.getElementById('downloadSingleDesktop'),
+      downloadSingleMobile: document.getElementById('downloadSingleMobile'),
       downloadBtnDesktop: document.getElementById('downloadBtnDesktop'),
       downloadBtnMobile: document.getElementById('downloadBtnMobile'),
       undoBtn: document.getElementById('undoBtn'),
@@ -873,6 +984,16 @@
       return `rgba(${r},${g},${b},${alpha})`;
     };
     const genId = () => Math.random().toString(36).substr(2, 9);
+
+    function setSingleDownloadBtnState(disabled, isLoading = false) {
+      const btns = [els.downloadSingleDesktop, els.downloadSingleMobile];
+      btns.forEach(btn => {
+        if (btn) {
+          btn.disabled = disabled;
+          btn.innerHTML = `<svg class="w-4 h-4 ${isLoading ? 'animate-spin' : ''}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg> <span>${isLoading ? '生成中...' : (btn.id === 'downloadSingleMobile' ? '下载当前图片' : '下载当前')}</span>`;
+        }
+      });
+    }
 
     function setDownloadBtnState(disabled, isLoading = false, text = null) {
       const btns = [els.downloadBtnDesktop, els.downloadBtnMobile];
@@ -952,6 +1073,7 @@
       els.imageCount.textContent = state.images.length;
       els.emptyHint.style.display = state.images.length ? 'none' : 'block';
       setDownloadBtnState(state.images.length === 0 || state.processing);
+      setSingleDownloadBtnState(state.currentIndex < 0 || state.images.length === 0 || state.processing);
       updateThumbnails();
     }
 
@@ -966,9 +1088,16 @@
         div.appendChild(img);
         const removeBtn = document.createElement('div');
         removeBtn.className = 'thumbnail-remove';
+        removeBtn.title = '删除此图片';
         removeBtn.innerHTML = `<svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>`;
         removeBtn.onclick = (e) => removeImage(item.id, e);
         div.appendChild(removeBtn);
+        const downloadBtn = document.createElement('div');
+        downloadBtn.className = 'thumbnail-download';
+        downloadBtn.title = '下载此图片';
+        downloadBtn.innerHTML = `<svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>`;
+        downloadBtn.onclick = (e) => { e.stopPropagation(); downloadItem(item); };
+        div.appendChild(downloadBtn);
         els.thumbnailList.appendChild(div);
       });
     }
@@ -1266,43 +1395,80 @@
       renderCanvas();
     });
 
-    // --- Batch Download ---
+    // --- Download ---
+
+    // 按原图尺寸渲染带水印图片，单张下载与批量下载共用
+    function renderWatermarkedBlob(img) {
+      const offCanvas = document.createElement('canvas');
+      const offCtx = offCanvas.getContext('2d');
+      offCanvas.width = img.width;
+      offCanvas.height = img.height;
+      offCtx.drawImage(img, 0, 0);
+
+      // 所有水印尺寸按预览→原图的倍率同步放大，保证导出与预览一致
+      const scale = img.width / getPreviewSize(img).width;
+      drawWatermark(offCtx, offCanvas.width, offCanvas.height, scale);
+      return new Promise(resolve => offCanvas.toBlob(resolve, 'image/png'));
+    }
+
+    function triggerDownload(blob, filename) {
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = filename;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    }
+
+    function getOutputName(name) {
+      return `watermarked_${name.replace(/\.[^/.]+$/, "")}.png`;
+    }
+
+    // 下载指定图片（缩略图下载图标与顶部「下载当前」共用）
+    async function downloadItem(item) {
+      if (!item || state.processing) return;
+      state.processing = true;
+      setSingleDownloadBtnState(true, true);
+      setDownloadBtnState(true);
+
+      try {
+        const blob = await renderWatermarkedBlob(item.img);
+        triggerDownload(blob, getOutputName(item.name));
+      } finally {
+        state.processing = false;
+        updateGlobalUI();
+        setSingleDownloadBtnState(false, false);
+      }
+    }
+
+    async function handleDownloadSingle() {
+      if (state.currentIndex < 0 || !state.images[state.currentIndex]) return;
+      await downloadItem(state.images[state.currentIndex]);
+    }
+
     async function handleDownload() {
       if (state.images.length === 0 || state.processing) return;
       state.processing = true;
       setDownloadBtnState(true, true, "处理中...");
 
       const zip = new JSZip();
-      const offCanvas = document.createElement('canvas');
-      const offCtx = offCanvas.getContext('2d');
-
       for (let i = 0; i < state.images.length; i++) {
         const item = state.images[i];
-        const img = item.img;
-
-        offCanvas.width = img.width;
-        offCanvas.height = img.height;
-        offCtx.drawImage(img, 0, 0);
-
-        // 导出按原图尺寸绘制：所有水印尺寸按预览→原图的倍率同步放大，保证样式与预览一致
-        const scale = img.width / getPreviewSize(img).width;
-        drawWatermark(offCtx, offCanvas.width, offCanvas.height, scale);
-        const blob = await new Promise(resolve => offCanvas.toBlob(resolve, 'image/png'));
-        zip.file(`watermarked_${item.name.replace(/\.[^/.]+$/, "")}.png`, blob);
+        const blob = await renderWatermarkedBlob(item.img);
+        zip.file(getOutputName(item.name), blob);
       }
 
       const content = await zip.generateAsync({ type: 'blob' });
-      const link = document.createElement('a');
-      link.href = URL.createObjectURL(content);
-      link.download = `watermarks_${Date.now()}.zip`;
-      link.click();
+      triggerDownload(content, `watermarks_${Date.now()}.zip`);
 
       state.processing = false;
+      updateGlobalUI();
       setDownloadBtnState(false, false, "下载全部 (ZIP)");
     }
 
     els.downloadBtnDesktop.addEventListener('click', handleDownload);
     els.downloadBtnMobile.addEventListener('click', handleDownload);
+    els.downloadSingleDesktop.addEventListener('click', handleDownloadSingle);
+    els.downloadSingleMobile.addEventListener('click', handleDownloadSingle);
 
   </script>
 </body>
